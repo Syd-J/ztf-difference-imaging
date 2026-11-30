@@ -1,0 +1,30 @@
+{
+ "threshold": 0.5,
+ "model": "boosted_trees",
+ "per_epoch": {
+  "20250618326181": {
+   "before_rb": {
+    "n_real_alerts": 2,
+    "n_recovered": 2,
+    "recall": 1.0,
+    "n_cands": 440,
+    "n_cands_matched": 2,
+    "precision": 0.004545454545454545
+   },
+   "after_rb": {
+    "n_real_alerts": 2,
+    "n_recovered": 2,
+    "recall": 1.0,
+    "n_cands": 31,
+    "n_cands_matched": 2,
+    "precision": 0.06451612903225806
+   }
+  }
+ },
+ "category_counts": {
+  "hostless-transient": 13,
+  "host-associated-transient": 8,
+  "variable-star": 6,
+  "dimming-source": 4
+ }
+}

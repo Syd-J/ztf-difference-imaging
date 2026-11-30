@@ -1,0 +1,76 @@
+{
+ "epoch": 20250618326181,
+ "header": {
+  "SEEING": 1.63,
+  "MAGZP": 26.345668,
+  "MAGLIM": 21.27,
+  "OBSJD": 2460844.8261806
+ },
+ "info": {
+  "fwhm_sci": 1.7689833908451973,
+  "fwhm_ref": 2.2731032335115806,
+  "n_cr": 696,
+  "n_sci_sources": 5081,
+  "convolved": "science",
+  "aperture_ratio": 0.9740957516828888,
+  "n_aperture_stars": 209,
+  "kernel_scale": 0.9740957516828714,
+  "n_stamps": 224,
+  "stamp_chi2_median": 0.4668831744026276,
+  "snr_empirical_scale": 1.8380770683288574,
+  "psf_fwhm_D": 2.2731032335115806,
+  "times": {
+   "preprocess+bkg+detect": 22.28984308242798,
+   "registration": 22.90945291519165,
+   "psf_match+subtract": 23.265693426132202,
+   "detection": 4.069312810897827,
+   "total": 72.58769845962524
+  },
+  "n_cands": 440,
+  "diff_rms": 3.3671865463256836,
+  "registration": {
+   "orientation": "flipx",
+   "coarse_dx": -152.10498661827387,
+   "coarse_dy": -79.7069091185308,
+   "pc_peak": 0.07152643795990972,
+   "pc_peaks": {
+    "id": 0.014815413621778736,
+    "flipx": 0.07152643795990972,
+    "flipy": 0.014431242078142267,
+    "rot180": 0.012443628186854544,
+    "transpose": 0.017103634550054096,
+    "rot90": 0.014198260817164438,
+    "rot270": 0.015499211915086417,
+    "antitranspose": 0.011532516161586352
+   },
+   "n_match": 1793,
+   "rms": 0.1417388827456676
+  }
+ },
+ "alerts": {
+  "n_real_alerts": 2,
+  "n_recovered": 2,
+  "recall": 1.0,
+  "n_cands": 440,
+  "n_cands_matched": 2,
+  "precision": 0.004545454545454545
+ },
+ "production": {
+  "n_real_alerts": 2,
+  "n_recovered": 2,
+  "recall": 1.0,
+  "n_cands": 1278,
+  "n_cands_matched": 3,
+  "precision": 0.002347417840375587
+ },
+ "forced": {
+  "name": "SN 2023ixf",
+  "flux": 341.7280972164488,
+  "flux_err": 28.520623453820054,
+  "zp": 26.275,
+  "mag": 19.940798279046422
+ },
+ "n_alerts": 4,
+ "inj_eff_unmasked": 0.7229020979020979,
+ "wall": 350.8418872356415
+}

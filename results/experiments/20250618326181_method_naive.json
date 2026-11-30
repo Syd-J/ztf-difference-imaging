@@ -1,0 +1,23 @@
+{
+ "name": "method_naive",
+ "epoch": 20250618326181,
+ "star_resid_rms": 1.533392071723938,
+ "n_stars": 1177,
+ "n_cands": 1441,
+ "n_pos": 944,
+ "n_neg": 497,
+ "recall": 0.5,
+ "n_real": 2,
+ "m50": 20.462395525206745,
+ "eps0": 0.9965253715441802,
+ "width": 0.140551917233183,
+ "eff_bright": 0.993006993006993,
+ "diff_rms": 7.8461689949035645,
+ "escale": 1.8247997760772705,
+ "stamp_chi2": null,
+ "kernel_scale": null,
+ "convolved": "science",
+ "reg_rms": 0.1417388827456676,
+ "t_total": 47.45185685157776,
+ "wall": 95.4590253829956
+}

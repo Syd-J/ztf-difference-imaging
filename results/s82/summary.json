@@ -1,0 +1,205 @@
+{
+ "reference": {
+  "run": 2728,
+  "seeing": 0.8870397
+ },
+ "epochs": [
+  {
+   "run": 1033,
+   "mjd": 51464.1775473,
+   "seeing": 1.516831,
+   "convolved": "reference",
+   "reg_rms": 0.09872596483641971,
+   "n_cands": 162,
+   "n_truth": 16,
+   "wall": 82.48390650749207
+  },
+  {
+   "run": 2385,
+   "mjd": 52075.35075042,
+   "seeing": 1.344953,
+   "convolved": "reference",
+   "reg_rms": 0.07909987597883364,
+   "n_cands": 235,
+   "n_truth": 15,
+   "wall": 79.23596572875977
+  },
+  {
+   "run": 2506,
+   "mjd": 52144.20716733,
+   "seeing": 1.42156,
+   "convolved": "reference",
+   "reg_rms": 0.06929085139722765,
+   "n_cands": 166,
+   "n_truth": 11,
+   "wall": 80.17223191261292
+  },
+  {
+   "run": 3384,
+   "mjd": 52557.19597795,
+   "seeing": 1.524419,
+   "convolved": "reference",
+   "reg_rms": 0.0949876342958777,
+   "n_cands": 91,
+   "n_truth": 26,
+   "wall": 79.71801567077637
+  },
+  {
+   "run": 4184,
+   "mjd": 52929.12369103,
+   "seeing": 1.444953,
+   "convolved": "reference",
+   "reg_rms": 0.09858496613880854,
+   "n_cands": 209,
+   "n_truth": 12,
+   "wall": 61.04521989822388
+  },
+  {
+   "run": 4198,
+   "mjd": 52934.10378538,
+   "seeing": 1.660277,
+   "convolved": "reference",
+   "reg_rms": 0.09227900898295713,
+   "n_cands": 175,
+   "n_truth": 28,
+   "wall": 77.78805708885193
+  },
+  {
+   "run": 4797,
+   "mjd": 53243.28501292,
+   "seeing": 1.205005,
+   "convolved": "reference",
+   "reg_rms": 0.10271289568668071,
+   "n_cands": 213,
+   "n_truth": 14,
+   "wall": 40.608022689819336
+  },
+  {
+   "run": 4849,
+   "mjd": 53270.16387908,
+   "seeing": 1.654517,
+   "convolved": "reference",
+   "reg_rms": 0.10311768243393422,
+   "n_cands": 137,
+   "n_truth": 17,
+   "wall": 42.68456268310547
+  },
+  {
+   "run": 4874,
+   "mjd": 53288.14091093,
+   "seeing": 1.587521,
+   "convolved": "reference",
+   "reg_rms": 0.11000631440259925,
+   "n_cands": 182,
+   "n_truth": 20,
+   "wall": 44.16325664520264
+  },
+  {
+   "run": 4927,
+   "mjd": 53312.09206579,
+   "seeing": 2.145244,
+   "convolved": "reference",
+   "reg_rms": 0.168191826053457,
+   "n_cands": 119,
+   "n_truth": 26,
+   "wall": 50.63185453414917
+  },
+  {
+   "run": 4933,
+   "mjd": 53314.09335311,
+   "seeing": 1.318192,
+   "convolved": "reference",
+   "reg_rms": 0.09524865050641679,
+   "n_cands": 210,
+   "n_truth": 19,
+   "wall": 38.487356662750244
+  }
+ ],
+ "completeness": {
+  "eps0": 0.9986577506661416,
+  "m50": 22.31931901748074,
+  "w": 0.133632742918496,
+  "n": 873
+ },
+ "star_injection_recovery": 0.9597701149425287,
+ "rb_folds": [
+  {
+   "fold": 0,
+   "tpr_injected_at_0p5": 0.9597902097902098
+  },
+  {
+   "fold": 1,
+   "tpr_injected_at_0p5": 0.9450726978998385
+  }
+ ],
+ "totals": {
+  "all": {
+   "n_truth": 204,
+   "n_found": 100,
+   "n_cands": 1899,
+   "n_cands_true": 83
+  },
+  "rb": {
+   "n_truth": 204,
+   "n_found": 9,
+   "n_cands": 48,
+   "n_cands_true": 8
+  }
+ },
+ "recall_all": 0.49019607843137253,
+ "recall_rb": 0.04411764705882353,
+ "precision_all": 0.04370721432332807,
+ "precision_rb": 0.16666666666666666,
+ "recall_by_kind": {
+  "new": 0.7303370786516854,
+  "gone": 0.30701754385964913,
+  "variable": 0.0
+ },
+ "recall_rb_by_kind": {
+  "new": 0.033707865168539325,
+  "gone": 0.05263157894736842,
+  "variable": 0.0
+ },
+ "truth_counts": {
+  "gone": 114,
+  "new": 89,
+  "variable": 1
+ },
+ "recall_variable_by_dmag": {
+  "0.1-0.2": NaN,
+  "0.2-0.3": NaN,
+  "0.3-0.5": 0.0,
+  "0.5-1.0": NaN,
+  "1.0-9": NaN
+ },
+ "astrometry": {
+  "n": 100,
+  "dra_sigma": 0.05797497455838868,
+  "ddec_sigma": 0.057391115807807966,
+  "median_sep": 0.08476293431596903
+ },
+ "photometry": {
+  "n": 0,
+  "dflux_ratio_median": NaN,
+  "dflux_ratio_sigma": NaN
+ },
+ "motion": {
+  "n_truth_moving_kept": 1,
+  "n_classified_moving": 1,
+  "n_moving_label_total": 12,
+  "n_moving_label_correct": 1
+ },
+ "categories": {
+  "moving-object": 12,
+  "dimming-source": 10,
+  "variable-star": 9,
+  "hostless-transient": 9,
+  "host-associated-transient": 8
+ },
+ "lightcurves": {
+  "n_sources": 2,
+  "mag_diff_median": null,
+  "mag_diff_sigma": null,
+  "n_points": 0
+ }
+}

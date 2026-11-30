@@ -1,0 +1,9 @@
+{
+ "n_ours": 5127,
+ "n_sep": 3386,
+ "n_matched": 3273,
+ "centroid_diff_median_px": 0.16694567743395874,
+ "centroid_diff_bright_px": 0.11411905691866986,
+ "background_abs_diff_median_dn": 0.009033203125,
+ "background_rms_dn": 7.895871162414551
+}

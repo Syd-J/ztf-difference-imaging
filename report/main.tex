@@ -1,0 +1,373 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[a4paper,margin=1.8cm,columnsep=0.6cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\usepackage{titlesec}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+\graphicspath{{../figures/}}
+
+\title{A Difference Imaging Pipeline for the Detection and Localization of\\
+Transient Astronomical Sources in Sky Survey Images\\[0.3em]
+\large Final Report --- Digital Image Processing}
+\author{Akshit, Siddhi, Siddharth\\ 2024101121, 2025701056, 2025701046}
+\date{\today}
+
+\begin{document}
+\twocolumn[
+\begin{@twocolumnfalse}
+\maketitle
+\begin{abstract}
+\noindent
+Time-domain sky surveys discover supernovae, variable stars and asteroids by
+subtracting a reference image from each new science image. Naive pixel-wise
+subtraction fails because the two images differ in geometry, point spread
+function (PSF), sky background and noise. We implemented, from first
+principles, an end-to-end difference-imaging pipeline for public Zwicky
+Transient Facility (ZTF) data: order-statistic background estimation,
+connected-component segmentation with watershed deblending, registration by
+dihedral phase correlation and polynomial least squares, Lanczos resampling,
+Alard--Lupton kernel fitting posed as a linear inverse problem, matched-filter
+detection, engineered-feature real--bogus classifiers and coarse
+image-domain categorisation. On a ZTF exposure of M101 the pipeline recovers
+SN\,2023ixf and a dimming variable star within $0.05''$ of the ZTF alert
+positions. \input{abstract_numbers}
+All data are public; the code repository is listed at the end of the report.
+\end{abstract}
+\vspace{1em}
+\end{@twocolumnfalse}
+]
+
+%======================================================================
+\section{Introduction}
+Synoptic surveys such as the Zwicky Transient Facility (ZTF) image the whole
+northern sky every few nights~\cite{bellm2019}, and the Rubin Observatory
+will issue of order ten million alerts per night. Every one of those alerts
+rests on one image-processing operation: deciding what changed between two
+images of the same field.
+
+The direct difference $S-R$ of a science image $S$ and a reference $R$ is
+dominated by mismatch rather than by astrophysical change: (i)~the images are
+misaligned (here, even mirrored) and differ in scale and distortion;
+(ii)~atmospheric seeing gives each epoch a different PSF; (iii)~the sky
+background differs; (iv)~each image carries its own noise, defects and
+cosmic rays. Difference image analysis (DIA) corrects each mismatch in turn,
+and every correction is a classical image-processing technique. We built the
+whole chain ourselves rather than composing packaged tools, which exposed
+assumptions and failure modes that packaged software hides; two of them
+(Sections~\ref{sec:flip} and~\ref{sec:norm}) turned out to matter a great
+deal on real data.
+
+This report delivers the three outcomes promised in the proposal: (1)~a
+documented code repository that runs from archive retrieval to a candidate
+catalogue; (2)~a quantitative characterisation of the pipeline by synthetic
+source injection and by cross-matching against the public ZTF alert stream,
+together with controlled experiments on the interpolation kernel, PSF-matching
+basis and other design choices; and (3)~a machine-readable catalogue of
+transient candidates with sky coordinates, real--bogus score and coarse
+category.
+
+%======================================================================
+\section{Related Work}
+Alard \& Lupton~\cite{alard1998} showed that the PSF mismatch can be removed
+by convolving one image with a compact kernel expanded in a fixed basis of
+Gaussians modulated by polynomials, which makes the fit linear least squares;
+Alard~\cite{alard2000} added spatial variation and Bramich~\cite{bramich2008}
+replaced the analytic basis with a free pixel (delta-function) basis.
+Zackay, Ofek \& Gal-Yam~\cite{zackay2016} derived the statistically optimal
+subtraction (ZOGY), used by the ZTF production pipeline~\cite{masci2019}.
+Source extraction follows the SExtractor~\cite{bertin1996} template of mesh
+background, thresholding and connected-component labelling; cosmic rays are
+rejected by Laplacian edge detection~\cite{vandokkum2001}. Real--bogus
+classification moved from engineered features with tree
+ensembles~\cite{bloom2012,goldstein2015} to convolutional networks on
+cutouts~\cite{duev2019}; we compare both on identical candidates.
+
+%======================================================================
+\section{Data}\label{sec:data}
+We use ZTF field 792, CCD~7, quadrant~2 in the $r$ band, which contains the
+galaxy M101 and the type~II supernova SN\,2023ixf (ZTF23aaklqou). The science
+exposure is from 2025-06-18 (30\,s, seeing $1.63''$, ZTF limiting magnitude
+21.3); the reference is ZTF's coadd of 18 frames (median FWHM $2.45''$,
+$1.0''$\,px$^{-1}$, $3200\times3200$\,px). The science quadrant is
+$3072\times3080$\,px at $1.01''$\,px$^{-1}$. From the IRSA archive we use the
+science image, its bit mask, the reference image and its uncertainty map, the
+ZTF production difference image and PSF (as an external baseline), and the
+\emph{per-exposure alert packets}, which give exact ground truth for this
+image. M101 makes the field hard: a $\sim$25$'$ bright, structured galaxy
+fills a quarter of the quadrant.
+
+\textbf{SDSS Stripe 82.} As the complementary dataset named in the proposal
+we use 12 SDSS runs (1999--2004) over one camcol-3 field at
+RA\,$320.81^\circ$, Dec\,$-0.11^\circ$ ($2048\times1489$\,px,
+$0.396''$\,px$^{-1}$). The best-seeing run (2728, $0.89''$) is the reference
+and the other 11 runs (seeing $1.2''$--$2.1''$) are science epochs. SDSS
+frames are calibrated in nanomaggies and sky-subtracted; a small adapter
+(\texttt{ztfdia/sdss.py}) restores the binned sky model and the flat-field
+vector stored in each file and writes the same layout the ZTF code reads, so
+every stage runs unchanged. SDSS's own per-run photometric catalogue serves
+as independent truth.
+
+\textbf{Scope note.} The repository is configured for ten M101 epochs
+(including a same-night pair one hour apart, and an epoch whose seeing is worse
+than the reference). During the final week the IRSA image service returned
+HTTP~500 for every request, so the ZTF results below use the one epoch that
+had already been downloaded, and the multi-epoch results come from Stripe~82.
+All scripts loop over epochs and the download step retries automatically;
+re-running them adds the remaining ZTF epochs without code changes
+(Section~\ref{sec:limits}).
+
+%======================================================================
+\section{Method}\label{sec:method}
+Figure~\ref{fig:pipeline} shows the pipeline on the SN\,2023ixf field.
+
+\subsection{Preprocessing and noise model}
+Pixels flagged by ZTF as defective (bit mask \texttt{6141}) or above
+$0.9\times$ the saturation level are masked, and the mask is grown by binary
+dilation with a disk of radius 3\,px to cover bleed and non-linear wings.
+Cosmic rays are found by L.A.Cosmic~\cite{vandokkum2001}: the image is
+subsampled $2\times$, convolved with the Laplacian, clipped at zero and
+rebinned to give $L^+$; the significance image
+$S'=\frac{L^+}{2N}-\mathrm{med}_5\!\left(\frac{L^+}{2N}\right)$ with noise
+$N=\sqrt{g\,\mathrm{med}_5(I)+\sigma_{\rm rn}^2}/g$, and a pixel is a cosmic ray
+if $S'>5$ and $L^+/F>8$, where the fine-structure image
+$F=\mathrm{med}_3(I)-\mathrm{med}_7(\mathrm{med}_3(I))$ protects compact stars.
+Because ZTF is undersampled (FWHM $\approx1.6$\,px) we raised the contrast
+limit from the paper's 2 to 8; the per-pixel variance is the CCD noise
+equation $\sigma^2=I/g+(\sigma_{\rm rn}/g)^2$, rescaled to the measured sky
+scatter.
+
+\subsection{Background estimation}
+The image is divided into $64\times64$\,px boxes. In each box we iteratively
+$3\sigma$-clip and take SExtractor's mode estimator
+$2.5\,\mathrm{med}-1.5\,\mathrm{mean}$ (the median when the two disagree by more
+than $0.3\sigma$); the mesh is $3\times3$ median-filtered and interpolated to
+full resolution with a bicubic spline. This order-statistic filter separates
+the low-frequency sky from the high-frequency signal and is used for the
+per-epoch catalogues. Before PSF matching, however, only a global sky level is
+removed (Section~\ref{sec:norm}).
+
+\subsection{Per-epoch source detection}
+The background-subtracted image is filtered with a Gaussian matched to the
+PSF and thresholded at $3\sigma$ of the filtered noise. Connected components
+(8-connectivity) are labelled with our own run-length union-find algorithm:
+each row is run-length encoded, overlapping runs in adjacent rows are merged
+in a disjoint-set forest with path compression, and labels are painted back in
+one vectorised pass. Blended components with two or more significant peaks are
+split by a marker-controlled priority-flood watershed on the intensity
+surface. Positions are refined with a Gaussian-windowed centroid,
+$x_{k+1}=x_k+2\sum w I\,(x-x_k)/\sum wI$, $w=e^{-r^2/2\sigma^2}$, which is
+far less noisy than the isophotal first moment.
+
+\subsection{Empirical PSF}
+Isolated, unsaturated, round stars with $\mathrm{S/N}>30$ are cut out,
+normalised to unit flux, shifted to a common sub-pixel centre with a Fourier
+phase ramp (shift theorem) and median-combined. The FWHM is measured by
+fitting a pixel-integrated Gaussian (error-function model), because plain or
+adaptive moments are biased for undersampled PSFs.
+
+\subsection{Registration}\label{sec:flip}
+\textbf{Orientation and translation.} Phase correlation finds the peak of
+$\mathcal{F}^{-1}\!\left[\hat{B}\hat{A}^*/|\hat{B}\hat{A}^*|\right]$; we
+apply it to $4\times$-binned, clipped, Hann-windowed images and refine the
+peak with a parabola. On our data it failed: the ZTF reference is
+\emph{mirrored} in $x$ relative to the science frame (opposite-sign
+\texttt{CD1\_1}), so no translation aligns them. We therefore search all eight
+symmetries of the square (the dihedral group $D_4$) and keep the orientation
+with the highest correlation peak.
+
+\textbf{Transform fitting.} Stars are matched by mutual nearest neighbours,
+and a polynomial transform from reference to science pixels
+$u=\sum_{i+j\le n}a_{ij}x^iy^j$ (affine for $n=1$) is fitted by least
+squares with iterative $3\sigma$ clipping, first on bright stars with a
+$20$\,px radius, then on all stars within 2\,px.
+
+\textbf{Resampling.} The science image is resampled onto the reference grid by
+inverse mapping with a separable interpolation kernel: nearest neighbour,
+bilinear, Keys bicubic ($a=-0.5$)~\cite{keys1981} or Lanczos-3,
+$L(t)=\mathrm{sinc}(t)\,\mathrm{sinc}(t/3)$ for $|t|<3$. Weights are
+normalised per axis, values are multiplied by the Jacobian determinant to
+conserve flux, variances are propagated with squared weights, and an output
+pixel is masked if any contributing input pixel is.
+
+\subsection{PSF matching}\label{sec:norm}
+Following Alard \& Lupton we find a kernel $K$ and smooth background $b$
+minimising
+\begin{equation}
+\chi^2=\sum_{\mathbf{x}\in\text{stamps}}
+\frac{\left[(I_{\rm src}\otimes K)(\mathbf{x})+b(\mathbf{x})-I_{\rm tgt}(\mathbf{x})\right]^2}
+{\sigma^2(\mathbf{x})}.
+\label{eq:al}
+\end{equation}
+The image with the sharper PSF is convolved (here the science image), since
+matching a broad PSF to a sharp one would require deconvolution. With
+$K(\mathbf{u};\mathbf{x})=\sum_k a_k(\mathbf{x})B_k(\mathbf{u})$,
+$a_k(\mathbf{x})=\sum_j a_{kj}P_j(\mathbf{x})$ (2nd-order spatial
+polynomial) and $b$ a 2nd-order polynomial, Eq.~\eqref{eq:al} is linear in the
+$a_{kj}$ and is solved by weighted normal equations accumulated over stamps
+around 220 bright isolated stars, with $3\sigma$ rejection of poorly fitting
+stamps (each stamp keeps only $A^TWA$, $A^TWy$ and $y^TWy$, so its $\chi^2$ is
+recomputed without storing the design matrix). The default basis has
+Gaussians of widths $\{0.5,1,2\}\sigma_k$, where
+$\sigma_k^2=\sigma_{\rm tgt}^2-\sigma_{\rm src}^2$, modulated by $u^iv^j$ up to
+degrees $(6,4,2)$: 49 functions, each separable, so a convolution costs two
+1-D passes. $B_0$ sums to one and every other function is made zero-sum, so
+the photometric scale of the match is $a_0$ alone~\cite{alard2000}. We also
+implemented a single-Gaussian basis and Bramich's delta-function basis.
+
+\textbf{Kernel normalisation.} Fitting Eq.~\eqref{eq:al} freely gave a clean
+subtraction of stars but left M101 over-subtracted by 5.5\% of its surface
+brightness at every radius. Measuring the science-to-reference flux ratio of
+466 stars in growing apertures explained why: it falls from 1.14 at $r=3$\,px
+to 1.026 at $r=22$\,px, i.e.\ the two PSFs have different extended wings.
+Stamp fits are dominated by PSF cores, so the free kernel sum (1.088) encodes
+the core ratio, whereas extended emission responds to the total ratio. We
+therefore fix $a_0$ to the median large-aperture ($r=20$\,px) flux ratio of
+the stamp stars and fit only the zero-sum shape terms and the background; the
+zero-sum normalisation makes this a one-line constraint that leaves the
+kernel's shape free. For the same reason we remove only a global sky level
+before matching: a fine background mesh absorbs part of the galaxy light,
+differently in each epoch.
+
+\textbf{ZOGY.} For comparison we implemented the proper subtraction of
+Zackay et al.~\cite{zackay2016} in the Fourier domain:
+\begin{equation}
+\hat D=\frac{F_r\hat P_r\hat N-F_n\hat P_n\hat R}
+{\sqrt{\sigma_n^2F_r^2|\hat P_r|^2+\sigma_r^2F_n^2|\hat P_n|^2}},\quad
+\hat S=F_D\,\hat D\,\overline{\hat P_D},
+\end{equation}
+with $S$ normalised by its robust scatter to give $S_{\rm corr}$ (we keep only
+the background-noise term of the paper's variance).
+
+\subsection{Matched-filter detection and localisation}
+For a point source of flux $f$ at $\mathbf{x}_0$ in Gaussian noise, the
+maximum-likelihood flux and its signal-to-noise ratio are
+\begin{equation}
+\hat f=\frac{\sum P\,D/\sigma^2}{\sum P^2/\sigma^2},\qquad
+\mathrm{S/N}=\frac{\sum P\,D/\sigma^2}{\sqrt{\sum P^2/\sigma^2}},
+\end{equation}
+both evaluated for all $\mathbf{x}_0$ at once by FFT correlation with the PSF
+of $D$ (the matched filter). The variance of $D$ is propagated as
+$\sigma_D^2=\sigma_{\rm tgt}^2+\sigma_{\rm src}^2\otimes K^2$, but resampling and
+convolution correlate the noise, so the S/N map is renormalised by its
+empirically measured robust standard deviation (1.4826$\times$MAD).
+Candidates are local maxima of $|\mathrm{S/N}|>5$; positive and negative
+residuals are both kept (brightening and dimming). Each candidate gets a
+windowed centroid, a PSF flux fitted with the PSF shifted to the sub-pixel
+centroid (evaluating at the integer peak biases fluxes 5\% low), and sky
+coordinates through the reference WCS.
+
+\subsection{Real--bogus classification}
+For every candidate we compute 14 features on a $13\times13$ cutout of $D$:
+$|$S/N$|$, FWHM ratio to the PSF (from Gaussian-weighted moments), elongation,
+fraction of pixels below $-3\sigma$, negative-to-positive flux ratio (dipole
+measure), sharpness, PSF-fit $\chi^2$, reference surface brightness, distance
+to and magnitude of the nearest bright ($r<15$) reference star, distance to the
+nearest reference source, masked-pixel count, local noise and centroid shift.
+Two classifiers are implemented in NumPy: $L_2$-regularised logistic
+regression fitted by Newton's method (IRLS), and gradient-boosted depth-3
+trees with second-order leaf values and histogram split search. A compact CNN
+(three $3\times3$ convolution layers on $21\times21$ cutouts of $D/\sigma$,
+science and reference, trained with dihedral augmentation) is the learned
+comparison. Positive examples are recovered synthetic injections;
+negatives are candidates in the un-injected difference image without a real
+ZTF alert counterpart. Scores are out-of-fold: the field is split into two
+halves and each half is scored by models trained on the other.
+
+\subsection{Coarse categorisation}
+Only image-domain evidence is used: residual sign (brightened/dimmed);
+morphology (elongation $>2.2$ and FWHM ratio $>1.4$ flags a trailed moving
+object); reference context (a point-like reference counterpart within 1.5\,px
+suggests a variable star, extended reference emission suggests a host galaxy,
+nothing suggests a hostless transient); and, when a second exposure from the
+same night exists, presence at the same position (stationary) or absence
+(moving).
+
+\subsection{Evaluation protocols}
+\textbf{Synthetic injection.} PSF-shaped sources (empirical science PSF,
+random sub-pixel positions, Poisson noise on the injected electrons) of
+uniformly distributed magnitude are planted into the \emph{raw} science
+pixels, the full chain is re-run with the registration and kernel solutions
+held fixed, and a source counts as recovered if a positive candidate lies
+within $1.5''$. A logistic curve
+$\epsilon(m)=\epsilon_0/[1+e^{(m-m_{50})/w}]$ is fitted to the binned
+efficiency. \textbf{Alert cross-match.} Candidates are matched within
+$1.5''$ to the ZTF alert packets of the same exposure; recall is measured over
+alerts with deep real--bogus score $\mathrm{drb}>0.5$.
+
+%======================================================================
+\section{Implementation}\label{sec:impl}
+The package \texttt{ztfdia} ($\approx$3,000 lines of Python) uses Astropy only
+for FITS input and WCS transforms and NumPy/SciPy only for array operations,
+FFTs, linear solvers and elementary filters (median, Gaussian, dilation,
+spline interpolation). Everything that constitutes difference imaging is our
+own code: masks and L.A.Cosmic, the background mesh, connected components and
+watershed, windowed centroids, the empirical PSF, dihedral phase correlation,
+star matching and transform fitting, all four resampling kernels, the
+Alard--Lupton and Bramich kernel solvers, ZOGY, the matched filter, the
+real--bogus features and classifiers, categorisation, injection and the
+evaluation harness. SEP (SExtractor) and photutils (detection), astroalign
+(registration) and the ZTF production difference images are used only as
+external baselines; HOTPANTS was not installed, and the ZTF production
+subtraction (ZOGY-based) plays its role as the external subtraction baseline.
+Archive access uses the IRSA and SDSS HTTPS interfaces directly rather than
+Astroquery, because both expose stable URL patterns for every product we need. Eight unit tests check the
+components against analytic results or SciPy/scikit-learn references (e.g.\
+our connected-component labelling reproduces \texttt{scipy.ndimage.label}
+exactly; our classifiers match scikit-learn's AUC to within 0.01).
+
+\input{sec_results}
+
+%======================================================================
+\section*{Code Availability}\label{sec:code}
+Repository: \url{https://github.com/Syd-J/ztf-difference-imaging}\\
+\texttt{scripts/fetch\_data.py} downloads the data,
+\texttt{run\_survey.py} and \texttt{run\_experiments.py} reproduce every
+number in this report, \texttt{train\_realbogus.py} and
+\texttt{make\_catalog.py} produce the classifier study and the candidate
+catalogue, and \texttt{make\_figures.py} regenerates all figures.
+
+\section*{Individual Contributions}
+All three members contributed equally (one third each). The pipeline was
+divided by stage, and the controlled experiments, analysis, report and
+presentation were shared equally.
+\begin{itemize}\itemsep0pt
+\item \textbf{Akshit (2024101121):} data retrieval (IRSA, SDSS), preprocessing
+(masks, L.A.Cosmic), background estimation, per-epoch detection (connected
+components, watershed, windowed centroids), empirical PSF, and the SEP and
+photutils detection baselines.
+\item \textbf{Siddhi (2025701056):} registration (dihedral phase correlation,
+transform fitting, resampling kernels) and the interpolation study; PSF
+matching (Alard--Lupton, Bramich, kernel normalisation) and ZOGY; the
+astroalign registration baseline.
+\item \textbf{Siddharth (2025701046):} matched-filter detection and
+photometry, real--bogus features and classifiers (including the CNN),
+categorisation, synthetic injection, the alert and catalogue evaluation, and
+the Stripe~82 multi-epoch study.
+\end{itemize}
+
+\small
+\begin{thebibliography}{99}\itemsep0pt
+\bibitem{alard1998} C.~Alard and R.~H.~Lupton, ``A method for optimal image subtraction,'' \emph{ApJ}, 503, 325, 1998.
+\bibitem{alard2000} C.~Alard, ``Image subtraction using a space-varying kernel,'' \emph{A\&AS}, 144, 363, 2000.
+\bibitem{bramich2008} D.~M.~Bramich, ``A new algorithm for difference image analysis,'' \emph{MNRAS}, 386, L77, 2008.
+\bibitem{zackay2016} B.~Zackay, E.~O.~Ofek and A.~Gal-Yam, ``Proper image subtraction,'' \emph{ApJ}, 830, 27, 2016.
+\bibitem{bertin1996} E.~Bertin and S.~Arnouts, ``SExtractor: software for source extraction,'' \emph{A\&AS}, 117, 393, 1996.
+\bibitem{vandokkum2001} P.~G.~van Dokkum, ``Cosmic-ray rejection by Laplacian edge detection,'' \emph{PASP}, 113, 1420, 2001.
+\bibitem{bloom2012} J.~S.~Bloom et al., ``Automating discovery and classification of transients and variable stars in the synoptic survey era,'' \emph{PASP}, 124, 1175, 2012.
+\bibitem{goldstein2015} D.~A.~Goldstein et al., ``Automated transient identification in the Dark Energy Survey,'' \emph{AJ}, 150, 82, 2015.
+\bibitem{duev2019} D.~A.~Duev et al., ``Real-bogus classification for the Zwicky Transient Facility using deep learning,'' \emph{MNRAS}, 489, 3582, 2019.
+\bibitem{bellm2019} E.~C.~Bellm et al., ``The Zwicky Transient Facility: system overview, performance, and first results,'' \emph{PASP}, 131, 018002, 2019.
+\bibitem{masci2019} F.~J.~Masci et al., ``The Zwicky Transient Facility: data processing, products, and archive,'' \emph{PASP}, 131, 018003, 2019.
+\bibitem{keys1981} R.~Keys, ``Cubic convolution interpolation for digital image processing,'' \emph{IEEE Trans. ASSP}, 29, 1153, 1981.
+\bibitem{barbary2016} K.~Barbary, ``SEP: Source Extractor as a library,'' \emph{JOSS}, 1, 58, 2016.
+\bibitem{annis2014} J.~Annis et al., ``The SDSS coadd: 275 deg$^2$ of deep SDSS imaging on Stripe 82,'' \emph{ApJ}, 794, 120, 2014.
+\end{thebibliography}
+\end{document}
