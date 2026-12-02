@@ -1,0 +1,14 @@
+{
+ "n_check_stars": 1144,
+ "ours": {
+  "status": "ok",
+  "orientation": "flipx",
+  "median_error_px": 0.11338039879037942,
+  "seconds": 1.7
+ },
+ "astroalign": {
+  "status": "failed",
+  "error": "MaxIterError: List of matching triangles exhausted before an acceptable transformation was found",
+  "seconds": 1.2
+ }
+}

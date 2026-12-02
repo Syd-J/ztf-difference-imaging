@@ -29,7 +29,7 @@ class Config:
     det_thresh: float = 3.0
     reg_order: int = 2            # 1 = affine (proposal baseline), 2-3 absorb distortion
     interp: str = "lanczos3"      # nearest | bilinear | bicubic | lanczos3
-    method: str = "al"            # al | zogy | naive
+    method: str = "al"            # al | naive
     basis: str = "gauss"          # gauss | gauss1 | delta
     degrees: tuple = (6, 4, 2)
     spatial_deg: int = 2
@@ -269,26 +269,6 @@ def run_epoch(sci_path, msk_path, ref: Frame, cfg: Config = None, inject=None,
         info["kernel_scale"] = sol.photometric_scale()
         info["n_stamps"] = int(len(sol.stamps_used))
         info["stamp_chi2_median"] = float(np.median(sol.stamp_chi2))
-    elif cfg.method == "zogy":
-        from .zogy import zogy
-        # flux zero-points F_n/F_r: the large-aperture flux ratio of matched stars
-        # (same reasoning as the AL kernel normalisation), else the header zero-points
-        Fn = 10 ** (-0.4 * (zp_r - zp_s))
-        if cfg.norm == "aperture":
-            stamps = select_stamps(ref.meta["cat"], sci.meta["cat"], rinfo["ia"], rinfo["ib"],
-                                   ref.shape, mask, n=cfg.n_stamps)
-            rat, _ = aperture_flux_ratio(S, ref.data, stamps, mask, cfg.norm_radius)
-            if rat:
-                Fn = 1.0 / rat                       # science flux per unit reference flux
-            info["aperture_ratio"] = rat
-        sn = robust_std(S[~mask][::5])
-        sr = robust_std(ref.data[~mask][::5])
-        z = zogy(S, ref.data, Psci, ref.meta["psf"], sn, sr, Fn=Fn, Fr=1.0, mask=mask,
-                 psf_half=cfg.psf_half)
-        D, PD = z["D"], z["PD"]
-        varD = np.ones_like(D)                        # D has unit-variance white noise
-        zp = zp_r + 2.5 * np.log10(z["FD"])          # D is in units of F_D
-        info["zogy_FD"] = float(z["FD"])
     else:
         raise ValueError(cfg.method)
     times["psf_match+subtract"] = time.time() - t
@@ -296,8 +276,6 @@ def run_epoch(sci_path, msk_path, ref: Frame, cfg: Config = None, inject=None,
     # ---- matched-filter detection
     t = time.time()
     snr, fmap, emap, escale = matched_filter_snr(D, varD, PD, mask)
-    if cfg.method == "zogy":
-        snr = z["Scorr"]
     info["snr_empirical_scale"] = escale
     info["psf_fwhm_D"] = psf_fwhm(PD)
     pk = find_peaks(snr, cfg.snr_thresh, mask=mask)

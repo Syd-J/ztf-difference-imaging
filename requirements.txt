@@ -5,6 +5,10 @@ astropy>=6.0
 fastavro>=1.9
 matplotlib>=3.8
 pytest>=8.0
-# optional: CNN comparison in the real-bogus study, SEP detection baseline
+# optional: CNN comparison in the real-bogus study; SEP (detection) and
+# astroalign (registration) external baselines
 torch>=2.2
 sep>=1.2
+astroalign>=2.4
+# optional: to open the deliverables notebook
+notebook>=7.0

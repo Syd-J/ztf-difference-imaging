@@ -26,8 +26,6 @@ R = os.path.join(args.res, args.target)
 
 base, bcut, pos, pcut = [], [], [], []
 for f in sorted(glob.glob(f"{R}/*_cands.csv")):
-    if "prod" in f:
-        continue
     c = pd.read_csv(f)
     base.append(c)
     bcut.append(np.load(f.replace("_cands.csv", "_cutouts.npy")))

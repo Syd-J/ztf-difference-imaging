@@ -1,5 +1,5 @@
 """Process every epoch of a target: subtraction, detection, features,
-alert cross-match, synthetic injection rounds, ZTF-production baseline,
+alert cross-match, synthetic injection rounds,
 and forced photometry at the showcase transient.
 
 Usage: python scripts/run_survey.py --data DATA --target m101 [--rounds 2 --n-inject 250]
@@ -9,15 +9,13 @@ import argparse, gc, json, os, sys, time
 import numpy as np
 import pandas as pd
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from astropy.io import fits
-from astropy.wcs import WCS
 from ztfdia.pipeline import Config, prepare_reference, run_epoch
-from ztfdia.io import read_alerts, load_ztf_mask
-from ztfdia.psf import select_psf_stars, build_epsf, psf_fwhm
+from ztfdia.io import read_alerts
+from ztfdia.psf import select_psf_stars, build_epsf
 from ztfdia.inject import make_injection_table, make_injector
 from ztfdia.realbogus import compute_features
 from ztfdia.evaluate import sky_match, precision_recall
-from ztfdia.subtract import matched_filter_snr, find_peaks, measure_candidates, psf_photometry
+from ztfdia.subtract import psf_photometry
 from targets import TARGETS
 
 ap = argparse.ArgumentParser()
@@ -98,26 +96,6 @@ for ffd in epochs:
                                 res.info["snr_empirical_scale"])
         forced = dict(name=name, flux=float(fl[0]), flux_err=float(fe[0]), zp=res.zp,
                       mag=float(res.zp - 2.5 * np.log10(max(fl[0], 1e-9))) if fl[0] > 0 else None)
-    # ---- ZTF production difference image as an external baseline
-    prod = {}
-    try:
-        dimg = fits.open(base + "_scimrefdiffimg.fits.fz")[1]
-        Dp = dimg.data.astype(np.float32)
-        wp = WCS(dimg.header)
-        mp = ~np.isfinite(Dp) | (Dp == 0) | load_ztf_mask(base + "_mskimg.fits")
-        Pp = fits.getdata(base + "_diffimgpsf.fits").astype(np.float64)
-        Pp = np.clip(Pp, 0, None)
-        Pp /= Pp.sum()
-        Dp = np.nan_to_num(Dp)
-        snr_p, fm, em, es = matched_filter_snr(Dp, np.ones_like(Dp), Pp, mp)
-        pk = find_peaks(snr_p, cfg.snr_thresh, mask=mp)
-        cp = measure_candidates(pk, Dp, np.ones_like(Dp), Pp, psf_fwhm(Pp), wp,
-                                float(dimg.header.get("MAGZP", res.sci.zp)), es)
-        prod = precision_recall(cp, al)
-        cp.to_csv(f"{O}/{ffd}_prod_cands.csv", index=False)
-        del Dp, snr_p, fm, em, mp
-    except Exception as e:  # noqa: BLE001
-        prod = dict(error=str(e))
     # ---- injections (registration and kernel reused; full re-processing otherwise)
     sci = res.sci
     st = select_psf_stars(sci.meta["cat"], sci.shape, cfg.psf_half)
@@ -167,7 +145,7 @@ for ffd in epochs:
     summary = dict(epoch=ffd, header=dict(SEEING=res.sci.header.get("SEEING"),
                    MAGZP=res.sci.zp, MAGLIM=res.sci.header.get("MAGLIM"),
                    OBSJD=res.sci.header.get("OBSJD")), info=info, alerts=pr,
-                   production=prod, forced=forced, n_alerts=len(al),
+                   forced=forced, n_alerts=len(al),
                    inj_eff_unmasked=float(inj[~inj.on_mask].found.mean()),
                    wall=time.time() - t0)
     json.dump(summary, open(f"{O}/{ffd}_summary.json", "w"), default=float, indent=1)
@@ -193,7 +171,7 @@ for ffd in epochs:
         # save crops/maps for figures
         np.savez_compressed(f"{O}/{ffd}_maps.npz", D=res.D[::2, ::2], snr=res.snr[::2, ::2],
                             mask=res.mask[::2, ::2], S=res.sci_res[::2, ::2], R=ref.data[::2, ::2])
-    print(f"   alerts {pr} | prod {prod} | eff {summary['inj_eff_unmasked']:.2f} "
+    print(f"   alerts {pr} | eff {summary['inj_eff_unmasked']:.2f} "
           f"| {summary['wall']:.0f}s", flush=True)
     del res, c
     gc.collect()

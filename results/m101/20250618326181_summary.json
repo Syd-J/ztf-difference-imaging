@@ -55,14 +55,6 @@
   "n_cands_matched": 2,
   "precision": 0.004545454545454545
  },
- "production": {
-  "n_real_alerts": 2,
-  "n_recovered": 2,
-  "recall": 1.0,
-  "n_cands": 1278,
-  "n_cands_matched": 3,
-  "precision": 0.002347417840375587
- },
  "forced": {
   "name": "SN 2023ixf",
   "flux": 341.7280972164488,

@@ -79,8 +79,7 @@ def download(url: str, dest: str, retries: int = 6, min_bytes: int = 1000) -> st
     raise RuntimeError(f"download failed: {url} ({last})")
 
 
-SCI_PRODUCTS = ("sciimg.fits", "mskimg.fits", "alerts_ztf.tar.gz",
-                "scimrefdiffimg.fits.fz", "diffimgpsf.fits")
+SCI_PRODUCTS = ("sciimg.fits", "mskimg.fits", "alerts_ztf.tar.gz")
 REF_PRODUCTS = ("refimg.fits", "refunc.fits")
 
 

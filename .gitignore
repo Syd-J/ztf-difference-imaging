@@ -9,3 +9,5 @@ report/*.log
 report/*.out
 report/*.fls
 report/*.fdb_latexmk
+demo_output/
+.ipynb_checkpoints/

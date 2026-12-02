@@ -32,11 +32,10 @@ CONFIGS = [
     ("bkg_mesh64", dict(sub_bkg="mesh", norm="fit")),
     ("direction_flipped", dict(direction="flip")),
     ("method_naive", dict(method="naive")),
-    ("method_zogy", dict(method="zogy")),
 ]
 REUSE_TRANSFORM = {"interp_nearest", "interp_bilinear", "interp_bicubic", "basis_gauss1",
                    "basis_delta", "kernel_spatially_constant", "norm_free_fit",
-                   "direction_flipped", "method_naive", "method_zogy"}
+                   "direction_flipped", "method_naive"}
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--data", required=True)

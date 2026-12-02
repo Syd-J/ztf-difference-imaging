@@ -61,14 +61,14 @@ if os.path.exists(f):
     order = [n for n in ["method_naive", "interp_nearest", "interp_bilinear", "interp_bicubic",
                          "baseline", "reg_affine", "basis_gauss1", "basis_delta",
                          "kernel_spatially_constant", "norm_free_fit", "bkg_mesh64",
-                         "direction_flipped", "method_zogy"] if n in ex.index]
+                         "direction_flipped"] if n in ex.index]
     ex = ex.loc[order]
     lab = {"baseline": "baseline (Lanczos-3, AL)", "method_naive": "naive (no PSF match)",
            "interp_nearest": "nearest", "interp_bilinear": "bilinear", "interp_bicubic": "bicubic",
            "reg_affine": "affine registration", "basis_gauss1": "1 Gaussian basis",
            "basis_delta": "delta basis", "kernel_spatially_constant": "constant kernel",
            "norm_free_fit": "free kernel sum", "bkg_mesh64": "64px bkg mesh",
-           "direction_flipped": "wrong direction", "method_zogy": "ZOGY"}
+           "direction_flipped": "wrong direction"}
     fig, ax = plt.subplots(1, 3, figsize=(10, 3.6), sharey=True)
     yy = np.arange(len(ex))
     cols = ["tab:red" if n == "baseline" else "tab:gray" for n in ex.index]
@@ -84,7 +84,7 @@ if os.path.exists(f):
     plt.close(fig)
     # crops for selected configurations
     sel = [n for n in ["method_naive", "interp_nearest", "basis_gauss1", "direction_flipped",
-                       "baseline", "method_zogy"] if os.path.exists(f"{E}/{ep}_{n}_crops.npz")]
+                       "baseline"] if os.path.exists(f"{E}/{ep}_{n}_crops.npz")]
     if sel:
         fig, ax = plt.subplots(2, len(sel), figsize=(1.75 * len(sel), 3.6))
         ax = np.atleast_2d(ax)
@@ -156,7 +156,7 @@ if os.path.exists(f):
 
 # 5 ------------------------------------------------------------- candidate gallery
 f = f"{R}/candidates_scored.csv"
-if os.path.exists(f):
+if os.path.exists(f) and os.path.exists(f"{R}/{ep}_cutouts.npy"):
     c = pd.read_csv(f)
     ep_c = c[c.epoch == ep].reset_index(drop=True)
     cu = np.load(f"{R}/{ep}_cutouts.npy")

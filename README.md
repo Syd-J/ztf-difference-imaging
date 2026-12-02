@@ -1,6 +1,6 @@
 # ztf-difference-imaging
 
-A from-first-principles difference imaging pipeline for detecting and localizing transients in Zwicky Transient Facility (ZTF) survey images, validated on SDSS Stripe 82: registration, Alard–Lupton PSF matching, matched-filter detection and real–bogus classification.
+A from-first-principles difference imaging pipeline for detecting and localizing transients in Zwicky Transient Facility (ZTF) survey images: registration, Alard–Lupton PSF matching, matched-filter detection and real–bogus classification.
 
 Course project (Digital Image Processing): detection, localisation and coarse
 categorisation of transient sources in Zwicky Transient Facility (ZTF) images.
@@ -9,7 +9,7 @@ Team: Akshit (2024101121), Siddhi (2025701056), Siddharth (2025701046) — equal
 Every stage that constitutes difference imaging is implemented in this
 repository. Astropy is used only for FITS I/O and WCS transforms; NumPy/SciPy
 only for arrays, FFTs, linear algebra and elementary filters. SEP (SExtractor)
-and ZTF's own production difference images are used **only** as external
+and astroalign are used **only** as external
 baselines.
 
 ## Pipeline
@@ -22,12 +22,10 @@ baselines.
 | PSF | `ztfdia/psf.py` | empirical PSF by Fourier-shifted median stacking; pixel-integrated Gaussian FWHM |
 | 4. Registration | `ztfdia/register.py` | phase correlation over the 8 dihedral orientations, mutual-NN matching, polynomial LSQ with clipping, nearest/bilinear/bicubic/Lanczos-3 resampling with mask & variance propagation |
 | 5. PSF matching | `ztfdia/psfmatch.py` | Alard–Lupton Gaussian×polynomial basis (separable), Bramich delta basis, spatially varying kernel, normal equations over stamps with χ² clipping, kernel sum fixed to large-aperture flux ratio |
-| 5b. ZOGY | `ztfdia/zogy.py` | proper image subtraction in the Fourier domain (comparison) |
 | 6. Detection in D | `ztfdia/subtract.py` | matched filter (FFT), empirical noise renormalisation, peak finding, sub-pixel PSF photometry, WCS localisation |
 | 7. Real–bogus | `ztfdia/realbogus.py` | 14 engineered features; logistic regression (IRLS) and gradient-boosted trees in NumPy; CNN comparison in `scripts/train_realbogus.py` |
 | 7b. Categories | `ztfdia/categorize.py` | sign, morphology, reference context, same-night motion |
 | 8. Evaluation | `ztfdia/inject.py`, `ztfdia/evaluate.py` | synthetic injection + logistic efficiency fit; alert cross-match, precision/recall, astrometry |
-| SDSS adapter | `ztfdia/sdss.py` | frame conversion (nanomaggies → flat-fielded counts + sky), SkyServer truth catalogue |
 | Orchestration | `ztfdia/pipeline.py` | `Config`, `prepare_reference`, `prepare_science`, `run_epoch` |
 
 ## Install
@@ -35,10 +33,23 @@ baselines.
 ```bash
 git clone https://github.com/Syd-J/ztf-difference-imaging
 cd ztf-difference-imaging
-pip install -r requirements.txt        # torch, sep, photutils, astroalign are optional
+pip install -r requirements.txt        # torch, sep and astroalign are optional
 ```
 
 The final report (PDF and LaTeX source) is in `report/`.
+
+## See the deliverables on real data
+
+* **`notebooks/project_deliverables.ipynb`**: runs the pipeline on the real ZTF
+  image of M101 (downloaded from IRSA on first run, about 135 MB) and shows all
+  three deliverables: localized candidates checked against ZTF's alerts, the
+  detection-efficiency curve, controlled experiments, real–bogus classifiers,
+  external baselines, and the candidate catalogue. It is saved with its outputs,
+  so it can be read on GitHub without running it.
+  To run it: `pip install notebook`, then `jupyter notebook notebooks/project_deliverables.ipynb`.
+* **`python scripts/demo.py`**: the same pipeline run as a 1–2 minute command-line
+  demo; prints each stage's key numbers and saves a figure of SN 2023ixf
+  with and without PSF matching to `demo_output/`.
 
 ## Reproduce
 
@@ -47,22 +58,19 @@ The final report (PDF and LaTeX source) is in `report/`.
 python scripts/fetch_data.py --out data
 
 # 2. all epochs: subtraction, candidates, features, alert cross-match,
-#    4 injection rounds x 300 sources, ZTF-production baseline, forced photometry
+#    4 injection rounds x 300 sources, forced photometry
 python scripts/run_survey.py --data data --target m101 --rounds 4 --n-inject 300
 
-# 3. controlled experiments (interpolation, basis, normalisation, direction, ZOGY, naive)
+# 3. controlled experiments (interpolation, basis, normalisation, direction, naive)
 python scripts/run_experiments.py --data data --epoch 20250618326181
 
 # 4. real-bogus classifiers (logistic, boosted trees, CNN), then the catalogue
 python scripts/train_realbogus.py --target m101
 python scripts/make_catalog.py --data data --target m101
 
-# 5. SDSS Stripe 82: 11 epochs vs a reference run, catalogue truth, motion, light curves
-python scripts/run_stripe82.py --data data/s82
-
-# 6. external baselines and figures
+# 5. external baselines and figures
 python scripts/compare_sep.py data/m101/<...>_sciimg.fits data/m101/<...>_mskimg.fits
-python scripts/compare_baselines.py data/m101        # astroalign + photutils
+python scripts/compare_baselines.py data/m101        # astroalign (registration)
 python scripts/make_figures.py --data data --target m101 --heavy
 
 # unit tests
@@ -75,10 +83,8 @@ kernel fit + convolution 20 s, matched-filter detection 4 s).
 
 ## Outputs
 
-* `results/m101/transient_candidates.csv` and `results/s82/transient_candidates.csv` —
-  candidate catalogues (RA/Dec, epoch, PSF magnitude, S/N, real–bogus score,
-  category, matched truth).
-* `results/s82/lightcurves.csv` — forced-photometry light curves of recurring sources.
+* `results/m101/transient_candidates.csv` — the candidate catalogue (RA/Dec,
+  epoch, PSF magnitude, S/N, real–bogus score, category, matched ZTF alert).
 * `results/m101/*_summary.json` — per-epoch diagnostics and metrics.
 * `results/experiments/*` — controlled-experiment metrics.
 * `figures/` — all report figures; `report/` — LaTeX source of the report.
@@ -103,5 +109,4 @@ res.D, res.snr                                    # difference image, matched-fi
   extended galaxies by ~5%.
 * During the final week of the project the IRSA image service returned HTTP 500
   for every request, so the ZTF results use one epoch; the scripts loop over all
-  epochs in `scripts/targets.py` and need no changes once IRSA is up. The
-  multi-epoch results come from SDSS Stripe 82.
+  epochs in `scripts/targets.py` and need no changes once IRSA is up.
