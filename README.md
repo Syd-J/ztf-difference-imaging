@@ -87,7 +87,7 @@ kernel fit + convolution 20 s, matched-filter detection 4 s).
   epoch, PSF magnitude, S/N, real–bogus score, category, matched ZTF alert).
 * `results/m101/*_summary.json` — per-epoch diagnostics and metrics.
 * `results/experiments/*` — controlled-experiment metrics.
-* `figures/` — all report figures; `report/` — LaTeX source of the report.
+* `figures/` — all report figures.
 
 ## Minimal API
 
